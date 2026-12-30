@@ -1,4 +1,4 @@
-# Do Dataset ao Insight
+# Data Pilot (Do Dataset ao Insight)
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
@@ -6,47 +6,49 @@
 [![LangChain](https://img.shields.io/badge/LangChain-Agents-1C3C3C?logo=langchain&logoColor=white)](https://docs.langchain.com/)
 [![OpenRouter](https://img.shields.io/badge/OpenRouter-Free%20Models-6366F1)](https://openrouter.ai/openrouter/free)
 
-Aplicação de análise de dados financeiros com Python e agentes de IA, desenvolvida para a aula **Do Dataset ao Insight: Análise de Dados com Python e Agentes de IA**, no contexto da formação da DIO com o Santander.
+Aplicação de análise de dados financeiros e de pedidos com Python e agentes de IA, construída sobre o projeto **Do Dataset ao Insight** (formação DIO + Santander).
 
-O projeto utiliza um conjunto de transações bancárias fictícias para demonstrar como ler e tratar dados com Pandas, calcular indicadores, criar gráficos com Plotly e disponibilizar essas análises para um agente de IA. A interface é construída com Streamlit e permite consultar os resultados em linguagem natural.
+O **Data Pilot** lê um CSV (o dataset padrão incluído ou um arquivo enviado por upload), aplica limpeza e validação com Pandas, exibe um painel interativo com KPIs e gráficos Plotly filtráveis por categoria e disponibiliza um chat em linguagem natural no qual um agente LangChain decide sozinho quais funções Python chamar para responder.
 
-> Os dados são sintéticos e não representam transações ou clientes reais do Santander. Este é um projeto educacional.
+> Use somente dados fictícios. As perguntas, o histórico enviado e os resultados das ferramentas são encaminhados ao OpenRouter.
 
-[Primeiros passos](#primeiros-passos) · [Arquitetura](#arquitetura) · [Dataset](#dataset) · [Agente de IA](#agente-de-ia)
+---
 
-## Funcionalidades
+## 1. O que o Data Pilot faz e de onde vêm os dados
 
-- Leitura de um arquivo CSV padrão ou upload de outro CSV com a mesma estrutura.
-- Tratamento de dados ausentes, datas inválidas, duplicidades e padronização de categorias.
-- Cálculo do volume financeiro, número de transações e ticket médio.
-- Visualização do volume por categoria e por mês.
-- Consulta dos indicadores por meio de um agente LangChain com ferramentas Python.
-- Histórico de conversa por sessão, reiniciado quando o dataset é alterado.
-- Seleção automática de modelos gratuitos pelo OpenRouter (`openrouter/free`).
+### Funcionalidades principais
 
-## Primeiros passos
+- **Leitura e limpeza de CSVs (ETL):** normaliza nomes de colunas (`strip().lower()`), mapeia aliases (`pedido_id → transacao_id` e `receita → valor`), valida colunas obrigatórias, remove datas/valores inválidos, valores não positivos ou infinitos, categorias em branco e IDs duplicados, e cria a coluna `mes` (`YYYY-MM`).
+- **Compatibilidade com dois formatos:** aceita tanto o CSV de transações bancárias (`transacoes.csv`) quanto CSVs de pedidos (com `pedido_id`, `receita`, `status`, `canal`, `cidade` e `produto`). Quando existe a coluna `status`, apenas registros `concluido` / `concluído` entram na análise.
+- **Painel interativo:**
+  - Filtro por categoria (`st.multiselect`) — vazio significa todas as categorias.
+  - Três indicadores principais adaptados ao dataset carregado: **Pedidos**, **Receita total (R$)** e **Ticket médio (R$)** (ou **Transações**, **Volume (R$)** e **Ticket médio (R$)** para `transacoes.csv`).
+  - Dois gráficos Plotly lado a lado: **receita/volume mensal** e **receita/volume por categoria**, ambos sincronizados com o filtro.
+- **Conversa com os dados (agente de IA):** chat construído com Streamlit e LangChain (`create_agent`) conectado ao OpenRouter. O modelo escolhe automaticamente quais ferramentas chamar e a interface exibe, logo abaixo de cada resposta, o expander **Funções consultadas pelo modelo** com os nomes e argumentos utilizados.
+- **Contexto sincronizado:** o histórico de conversa é reiniciado automaticamente ao trocar o CSV ou o filtro de categoria.
+
+### De onde vêm os dados
+
+| Origem | Descrição |
+| --- | --- |
+| `transacoes.csv` (padrão) | Dataset sintético de transações bancárias fictícias (jan–dez/2025) gerado localmente por `scripts/gerar_dataset.py` com semente aleatória `42`. Possui 10.025 registros brutos (com problemas propositais de qualidade para ETL) e 9.970 após a limpeza (volume de R$ 1.385.862,08 e ticket médio de R$ 139,00). |
+| Upload de CSV personalizado | Arquivo `.csv` enviado na interface pelo componente `st.file_uploader`. Suporta, por exemplo, planilhas de pedidos fictícios com as colunas `pedido_id`, `data`, `produto`, `categoria`, `cliente_id`, `cidade`, `canal`, `quantidade`, `preco_unitario`, `status` e `receita`. |
+
+Colunas obrigatórias após a normalização: `transacao_id` (ou `pedido_id`), `data`, `valor` (ou `receita`), `categoria` e `cliente_id`.
+
+---
+
+## 2. Como instalar, configurar o `.env` e rodar o app
 
 ### Pré-requisitos
 
 - Python 3.11 ou 3.12 (recomendado).
-- Git, caso utilize o clone do repositório.
-- Uma chave de API do [OpenRouter](https://openrouter.ai/keys) para utilizar o chat.
-- Conexão com a internet para instalar as dependências e consultar o modelo de IA.
+- Uma chave de API do [OpenRouter](https://openrouter.ai/keys) para ativar o chat (o painel funciona mesmo sem a chave).
+- Conexão com a internet para instalar dependências e consultar o modelo de IA.
 
-O dashboard pode ser utilizado sem uma chave de API.
+### Instalação
 
-### 1. Obtenha o código
-
-No GitHub, utilize **Code > Download ZIP** ou copie a URL HTTPS em **Code** para clonar o repositório:
-
-```bash
-git clone https://github.com/guicarvalho/do-dataset-ao-insight.git
-cd do-dataset-ao-insight
-```
-
-Para clonar por SSH, configure uma chave SSH no GitHub. Se você baixou o ZIP, extraia o conteúdo e abra um terminal na pasta que contém `app.py`.
-
-### 2. Configure o ambiente
+Na raiz do projeto (`do-dataset-ao-insight/`):
 
 **Linux / macOS**
 
@@ -66,11 +68,11 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Se o arquivo `.env` já existir, preserve-o em vez de copiá-lo novamente.
+> Se o arquivo `.env` já existir, preserve-o em vez de sobrescrevê-lo.
 
-### 3. Configure o OpenRouter
+### Configuração do `.env`
 
-Crie uma chave em [openrouter.ai/keys](https://openrouter.ai/keys) e edite o arquivo `.env`:
+Edite o arquivo `.env` na raiz do projeto com sua chave do OpenRouter (baseado em [`.env.example`](.env.example)):
 
 ```dotenv
 OPENROUTER_API_KEY=sua_chave_aqui
@@ -79,14 +81,12 @@ OPENROUTER_MODEL=openrouter/free
 
 | Variável | Descrição |
 | --- | --- |
-| `OPENROUTER_API_KEY` | Chave necessária para habilitar o chat. |
-| `OPENROUTER_MODEL` | Identificador do modelo. O padrão é `openrouter/free`. |
+| `OPENROUTER_API_KEY` | Chave obrigatória para habilitar o chat com o agente. |
+| `OPENROUTER_MODEL` | Modelo utilizado via OpenRouter. O padrão `openrouter/free` seleciona automaticamente um modelo gratuito compatível com *tool calling*. |
 
-O `openrouter/free` seleciona um modelo gratuito disponível que seja compatível com os recursos solicitados, incluindo chamadas de ferramentas. É possível usar outro identificador de modelo compatível com *tool calling* sem alterar o código Python. Consulte o [catálogo de modelos gratuitos](https://openrouter.ai/collections/free-models). Modelos pagos podem gerar custos.
+> Nunca publique ou faça commit do `.env` (ele já está listado no `.gitignore`). Compartilhe apenas o `.env.example`.
 
-> Não envie o arquivo `.env` ao GitHub. O `.gitignore` já exclui esse arquivo; compartilhe apenas o `.env.example`.
-
-### 4. Execute a aplicação
+### Como rodar o app
 
 Com o ambiente virtual ativo:
 
@@ -94,195 +94,81 @@ Com o ambiente virtual ativo:
 python -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Acesse [http://localhost:8501](http://localhost:8501). O arquivo `transacoes.csv` será carregado automaticamente.
+Acesse [http://localhost:8501](http://localhost:8501).
 
-<details>
-<summary>Inicialização automática</summary>
+**Scripts de inicialização automática** (criam o `.venv`, instalam dependências e sobem o Streamlit):
 
-Os scripts abaixo criam o ambiente virtual, instalam as dependências e executam o Streamlit. Configure o `.env` conforme a etapa anterior se quiser utilizar o chat.
+- Linux / macOS: `./iniciar.sh`
+- Windows: `.\iniciar.bat`
 
-Linux / macOS:
-
-```bash
-bash iniciar.sh
-```
-
-Windows (PowerShell):
-
-```powershell
-.\iniciar.bat
-```
-
-</details>
-
-## Utilização
-
-O dashboard apresenta três indicadores e dois gráficos. Depois de configurar a chave, utilize o chat para fazer perguntas sobre os dados, por exemplo:
-
-- Qual categoria de consumo teve o maior volume financeiro?
-- Em qual mês tivemos o maior número de transações?
-- Como a participação do Pix mudou entre janeiro e dezembro?
-- Quais três conclusões podemos tirar dos dados? Apresente os números que sustentam cada uma.
-
-Compare as respostas do agente com os indicadores e gráficos. Os valores são calculados em Python, mas a interpretação do modelo ainda pode conter erros.
-
-## Arquitetura
-
-O código de análise é separado da interface e do agente. Dessa forma, as mesmas funções utilizadas para calcular os indicadores do dashboard podem ser chamadas pelo agente.
-
-```mermaid
-flowchart TD
-    CSV[(Arquivo CSV)] --> ETL["Pandas: leitura e limpeza"]
-    ETL --> DF[(DataFrame tratado)]
-    DF --> A["Funções de análise"]
-    A --> D["Dashboard: Streamlit + Plotly"]
-    U[Usuário] --> C["Chat: Streamlit"]
-    C --> L["Agente LangChain"]
-    L <-->|Pergunta e resultados| O["OpenRouter: modelo de IA"]
-    L <-->|Tool calling| T["Ferramentas Python"]
-    T --> A
-    L --> R["Resposta em linguagem natural"]
-    R --> C
-```
-
-| Componente | Responsabilidade |
-| --- | --- |
-| Pandas e NumPy | Geração, tratamento e análise dos dados. |
-| Plotly | Criação dos gráficos interativos. |
-| Streamlit | Interface web, upload de CSV e histórico de conversa. |
-| LangChain | Orquestração do agente e execução das ferramentas. |
-| OpenRouter | Acesso aos modelos de linguagem por API. |
-| python-dotenv | Carregamento das variáveis de ambiente. |
-
-### Estrutura do projeto
-
-```text
-do-dataset-ao-insight/
-├── .env.example          # Exemplo de configuração
-├── .gitignore
-├── AGENTS.md             # Guia para contribuidores
-├── app.py                # Interface Streamlit
-├── src/
-│   ├── agente.py         # Modelo, ferramentas e agente
-│   └── analise.py        # ETL, indicadores e gráficos
-├── scripts/
-│   └── gerar_dataset.py  # Geração de dados sintéticos
-├── tests/
-│   ├── __init__.py
-│   ├── test_analise.py   # Testes de análise
-│   └── test_dataset_generator.py  # Teste de geração
-├── transacoes.csv        # Dataset da aula
-├── iniciar.sh            # Inicialização Linux/macOS
-├── iniciar.bat           # Inicialização Windows
-├── requirements.txt      # Dependências Python
-├── slides.html           # Apresentação da aula
-└── README.md
-```
-
-O arquivo `.env` é criado localmente e não faz parte da estrutura versionada.
-
-## Dataset
-
-O dataset contém transações fictícias realizadas entre janeiro e dezembro de 2025. Foram inseridos problemas de qualidade de dados para praticar o processo de ETL, além de padrões de consumo e de utilização do Pix para explorar na análise.
-
-| Campo | Descrição |
-| --- | --- |
-| `transacao_id` | Identificador da transação. |
-| `cliente_id` | Identificador fictício do cliente. |
-| `data` | Data da transação. |
-| `valor` | Valor em reais. |
-| `categoria` | Categoria de consumo. |
-| `tipo` | Meio de pagamento: Pix, crédito ou débito. |
-| `faixa_etaria` | Faixa etária fictícia do cliente. |
-| `regiao` | Região geográfica fictícia do cliente. |
-
-### ETL (Extract, Transform, Load)
-
-A leitura do CSV é realizada com `pandas.read_csv`. A função `clean_data`, em `src/analise.py`, prepara o DataFrame:
-
-1. Converte datas e valores para os tipos apropriados.
-2. Padroniza os nomes das categorias.
-3. Remove registros sem dados essenciais, valores não positivos e IDs de transações duplicados.
-4. Cria a coluna `mes` no formato `YYYY-MM`.
-
-Na aplicação, os dados tratados ficam disponíveis em memória. Na aula, também é possível exportá-los para um novo CSV.
-
-Para recriar o dataset com a semente aleatória `42`:
+### Comandos úteis
 
 ```bash
+# Executar os testes unitários
+python -m unittest discover -v
+
+# Regenerar o dataset padrão transacoes.csv (sobrescreve o arquivo atual)
 python scripts/gerar_dataset.py
 ```
 
-Esse comando sobrescreve `transacoes.csv`. O arquivo original já acompanha o repositório e não precisa ser gerado para executar a aplicação.
+---
 
-### Resultados de referência
+## 3. Ferramentas do modelo e melhoria escolhida
 
-| Indicador | Valor |
-| --- | ---: |
-| Registros antes da limpeza | 10.025 |
-| Transações após a limpeza | 9.970 |
-| Volume financeiro | R$ 1.385.862,08 |
-| Ticket médio | R$ 139,00 |
-| Volume da categoria Compras | R$ 468.182,81 |
-| Participação do Pix em janeiro | 24,02% |
-| Participação do Pix em dezembro | 54,45% |
+O agente é criado em `src/agente.py` com `create_agent` (LangChain) e `ChatOpenAI` apontando para `https://openrouter.ai/api/v1`. Ele **não executa código Python arbitrário**: o acesso aos dados acontece exclusivamente pelas funções decoradas com `@tool`, reutilizando as funções de `src/analise.py`.
 
-Esses valores referem-se ao CSV distribuído com a aula. A participação do Pix representa a porcentagem **da quantidade de transações**, não do volume financeiro.
+### Ferramentas que o modelo pode chamar
 
-## Agente de IA
+| Ferramenta | Parâmetros | Quando é registrada | O que retorna |
+| --- | --- | --- | --- |
+| `indicators` | `category: str \| None` | Sempre | Total de pedidos/transações, receita/volume total e ticket médio em reais (geral ou filtrado por categoria). |
+| `categories` | — | Sempre | Receita/volume total em reais agrupado por categoria. |
+| `months` | `category: str \| None` | Sempre | Receita/volume em reais e quantidade de pedidos/transações por mês (geral ou filtrado por categoria). |
+| `pix_share` | `category: str \| None` | Se existir a coluna `tipo` | Percentual de transações feitas por Pix em cada mês (geral ou filtrado por categoria). |
+| `channels` | `category: str \| None` | Se existir a coluna `canal` | Receita em reais e quantidade de pedidos por canal de venda. |
+| `cities` | `category: str \| None` | Se existir a coluna `cidade` | Receita em reais e quantidade de pedidos por cidade. |
+| `products` | `category: str \| None`, `limit: int = 10` | Se existir a coluna `produto` | Produtos com maior receita e quantidade de pedidos (`limit` limitado entre 1 e 50). |
 
-O agente é criado com `create_agent`, do LangChain, e recebe um conjunto de funções decoradas com `@tool`. Quando uma pergunta exige uma consulta aos dados, o modelo pode solicitar a execução de uma dessas funções. O resultado volta para o modelo, que o utiliza para formular a resposta.
+Se o modelo informar uma categoria inexistente em qualquer ferramenta filtrável, a função retorna um dicionário estruturado com `erro` e `categorias_disponiveis`, permitindo que ele corrija a chamada automaticamente.
 
-| Ferramenta | Retorno |
-| --- | --- |
-| `indicators` | Total de transações, volume financeiro e ticket médio. |
-| `categories` | Volume financeiro agrupado por categoria. |
-| `months` | Volume financeiro e quantidade de transações por mês. |
-| `pix_share` | Percentual de transações feitas por Pix em cada mês. |
+### Melhoria escolhida
 
-O agente não executa código Python arbitrário gerado pelo modelo. Seu acesso aos dados está limitado às ferramentas implementadas. Consultas fora desse escopo podem exigir novas ferramentas.
+**Adaptação multi-schema com validação antecipada, filtro sincronizado por categoria e transparência das chamadas do agente:**
 
-### Configuração do modelo
+1. **Compatibilidade real com CSVs de pedidos e mensagens de erro claras:** em vez de falhar com `KeyError: 'valor'` durante a limpeza, `src/analise.py` normaliza o cabeçalho, mapeia aliases (`pedido_id → transacao_id`, `receita → valor`), valida antecipadamente todas as colunas obrigatórias (listando as ausentes em um `ValueError`), filtra pedidos com status `concluido`/`concluído` e oculta/desativa a análise de Pix quando a coluna `tipo` não existe (avisando tanto na interface quanto no *system prompt* do agente).
+2. **Ferramentas dinâmicas e filtráveis por categoria:** além de suportar o filtro global da interface, o agente recebe ferramentas específicas conforme as colunas disponíveis (`channels`, `cities`, `products`, `pix_share`) e pode filtrar consultas por `category` sem perder coerência com o painel.
+3. **Transparência de *tool calling*:** `extract_tools_used` registra exatamente quais funções e argumentos o modelo escolheu invocar em cada turno, exibidos no expander **Funções consultadas pelo modelo** abaixo da resposta no chat.
 
-A integração utiliza `ChatOpenAI`, do pacote `langchain-openai`, com a URL da API do OpenRouter:
+---
 
-```python
-model = ChatOpenAI(
-    model=os.getenv("OPENROUTER_MODEL", "openrouter/free"),
-    api_key=os.environ["OPENROUTER_API_KEY"],
-    base_url="https://openrouter.ai/api/v1",
-)
+## Estrutura do projeto
+
+```text
+do-dataset-ao-insight/
+├── .env.example                 # Modelo de variáveis de ambiente
+├── .gitignore
+├── AGENTS.md                    # Diretrizes do repositório
+├── app.py                       # Interface Streamlit (painel, filtro e chat)
+├── src/
+│   ├── agente.py                # Agente LangChain, ferramentas e extração de chamadas
+│   └── analise.py               # Normalização, ETL, filtros, indicadores e gráficos
+├── scripts/
+│   └── gerar_dataset.py         # Gerador do dataset sintético transacoes.csv
+├── tests/
+│   ├── __init__.py
+│   ├── test_agente.py           # Testes do agente e das ferramentas
+│   ├── test_analise.py          # Testes de limpeza, aliases, filtros e indicadores
+│   └── test_dataset_generator.py # Teste de geração do dataset
+├── transacoes.csv               # Dataset padrão fictício
+├── iniciar.sh                   # Inicialização automática (Linux/macOS)
+├── iniciar.bat                  # Inicialização automática (Windows)
+├── requirements.txt             # Dependências Python
+├── slides.html                  # Apresentação da aula
+└── README.md
 ```
 
-Apesar do nome da classe, as requisições são direcionadas ao OpenRouter. Não é necessário possuir uma chave da OpenAI.
+## Limitações
 
-## Problemas comuns
-
-| Problema | O que verificar |
-| --- | --- |
-| Chat desativado | Chave no `.env` ou na variável de ambiente `OPENROUTER_API_KEY`. |
-| Erro na consulta ao modelo | Chave, conexão, cota de requisições e disponibilidade do modelo. |
-| CSV incompatível | Nomes das colunas e formato dos dados, conforme o dataset da aula. |
-| Dependência não encontrada | Ambiente virtual ativo e instalação de `requirements.txt`. |
-
-## Limitações e privacidade
-
-- A aplicação foi desenvolvida para estudo, não para uso em produção ou decisões de crédito.
-- O OpenRouter recebe as perguntas, o histórico enviado ao agente e os resultados das ferramentas. Utilize apenas dados fictícios.
-- Os modelos gratuitos possuem limites de requisições e disponibilidade variável. O roteamento automático também pode alterar a qualidade e o tempo das respostas.
-- As conclusões apresentadas pelo modelo devem ser verificadas com os dados.
-
-## Contribuições
-
-Sugestões, correções e extensões do projeto são bem-vindas. Para reportar um problema, abra uma issue com os passos para reproduzi-lo, a versão do Python e a mensagem de erro, sem incluir chaves de API ou dados pessoais.
-
-Caso queira praticar, experimente adicionar um novo indicador, criar uma ferramenta para análise por região ou escrever testes unitários para as funções de `src/analise.py`.
-
-## Referências
-
-- [Python](https://docs.python.org/3/)
-- [Pandas](https://pandas.pydata.org/docs/)
-- [Plotly Express](https://plotly.com/python/plotly-express/)
-- [Streamlit](https://docs.streamlit.io/)
-- [LangChain — Agents](https://docs.langchain.com/oss/python/langchain/agents)
-- [OpenRouter — Free Models Router](https://openrouter.ai/openrouter/free)
+- Aplicação educacional, não indicada para uso em produção ou decisões individuais de crédito.
+- Modelos gratuitos do OpenRouter podem variar em disponibilidade, tempo de resposta e limite de requisições.
+- Os números são sempre calculados em Python pelas ferramentas, mas a interpretação textual do modelo deve ser conferida com o painel e os gráficos.
