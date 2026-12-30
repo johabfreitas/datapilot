@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.tools import tool
 from langchain_openai import ChatOpenAI
-from src.analise import summarize, by_category, by_month, pix_by_month
+from src.analise import summarize, by_category, by_month, pix_by_month, has_pix_data
 
 load_dotenv()
 
@@ -29,16 +29,32 @@ def create_data_agent(df):
         """Retorna o percentual das transações feitas por Pix em cada mês."""
         return pix_by_month(df).to_dict()
 
+    tools = [indicators, categories, months]
+    system_prompt = (
+        'Você é um analista de dados. Responda em português. '
+        'Consulte as ferramentas antes de fazer afirmações numéricas. '
+        'Cite números, períodos e unidades; não invente dados. '
+        'Diferencie observação de hipótese e informe limitações. '
+        'Não faça recomendações individuais de crédito.'
+    )
+    if has_pix_data(df):
+        tools.append(pix_share)
+    else:
+        system_prompt += (
+            ' Este dataset não possui a coluna de meio de pagamento ("tipo"), '
+            'portanto a análise de participação de Pix não está disponível.'
+        )
+    if 'status' in df.columns:
+        system_prompt += (
+            ' Os dados já foram filtrados para considerar apenas registros com status concluído.'
+        )
+
     return create_agent(
         model=ChatOpenAI(
             model=os.getenv('OPENROUTER_MODEL', 'openrouter/free'),
             api_key=os.environ['OPENROUTER_API_KEY'],
             base_url='https://openrouter.ai/api/v1',
         ),
-        tools=[indicators, categories, months, pix_share],
-        system_prompt=('Você é um analista de dados. Responda em português. '
-                       'Consulte as ferramentas antes de fazer afirmações numéricas. '
-                       'Cite números, períodos e unidades; não invente dados. '
-                       'Diferencie observação de hipótese e informe limitações. '
-                       'Não faça recomendações individuais de crédito.')
+        tools=tools,
+        system_prompt=system_prompt
     )

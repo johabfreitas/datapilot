@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from src.agente import create_data_agent
-from src.analise import create_charts, clean_data, summarize
+from src.analise import create_charts, clean_data, has_pix_data, summarize
 
 st.set_page_config(page_title="Assistente de análise", layout="wide")
 st.title("Assistente inteligente de análise de dados")
@@ -20,11 +20,16 @@ content = (
 )
 try:
     df = clean_data(pd.read_csv(io.BytesIO(content)))
-    if df.empty or not {"tipo", "cliente_id"}.issubset(df.columns):
+    if df.empty or "cliente_id" not in df.columns:
         raise ValueError("Dados vazios ou colunas ausentes.")
 except (ValueError, KeyError, AttributeError, pd.errors.ParserError) as e:
     st.error(f"CSV incompatível: {e}")
     st.stop()
+
+if "status" in df.columns:
+    st.caption("Exibindo apenas pedidos com status concluído.")
+if not has_pix_data(df):
+    st.caption("Percentual de Pix indisponível: coluna 'tipo' ausente neste CSV.")
 
 summary = summarize(df)
 transactions_column, volume_column, average_column = st.columns(3)

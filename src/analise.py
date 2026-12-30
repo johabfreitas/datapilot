@@ -3,12 +3,43 @@ import pandas as pd
 import plotly.express as px
 
 
-def clean_data(df):
+REQUIRED_COLUMNS = ('transacao_id', 'data', 'valor', 'categoria')
+COLUMN_ALIASES = {
+    'pedido_id': 'transacao_id',
+    'receita': 'valor',
+}
+COMPLETED_STATUSES = ('concluido', 'concluído')
+
+
+def normalize_columns(df):
     df = df.copy()
+    df.columns = df.columns.astype(str).str.strip().str.lower()
+    rename_map = {
+        alias: canonical
+        for alias, canonical in COLUMN_ALIASES.items()
+        if alias in df.columns and canonical not in df.columns
+    }
+    return df.rename(columns=rename_map)
+
+
+def has_pix_data(df):
+    return 'tipo' in df.columns
+
+
+def clean_data(df):
+    df = normalize_columns(df)
+    missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
+    if missing:
+        raise ValueError(f"Colunas obrigatórias ausentes: {', '.join(missing)}.")
+    if 'status' in df.columns:
+        status = df['status'].astype('string').str.strip().str.lower()
+        df = df[status.isin(COMPLETED_STATUSES).fillna(False)].copy()
     df['data'] = pd.to_datetime(df['data'], errors='coerce')
     df['valor'] = pd.to_numeric(df['valor'], errors='coerce')
-    df['categoria'] = df['categoria'].str.strip().str.capitalize().replace('', pd.NA)
-    df = df.dropna(subset=['transacao_id', 'data', 'valor', 'categoria'])
+    df['categoria'] = (
+        df['categoria'].astype('string').str.strip().str.capitalize().replace('', pd.NA)
+    )
+    df = df.dropna(subset=list(REQUIRED_COLUMNS))
     valid_values = df['valor'].gt(0) & np.isfinite(df['valor'])
     df = df[valid_values].drop_duplicates(subset='transacao_id').copy()
     df['mes'] = df['data'].dt.strftime('%Y-%m')
