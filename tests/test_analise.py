@@ -2,7 +2,16 @@ from unittest import TestCase
 
 import pandas as pd
 
-from src.analise import clean_data, has_pix_data, pix_by_month, summarize
+from src.analise import (
+    by_column,
+    clean_data,
+    create_charts,
+    filter_by_category,
+    has_pix_data,
+    is_orders_dataset,
+    pix_by_month,
+    summarize,
+)
 
 
 class TestAnalysis(TestCase):
@@ -72,3 +81,35 @@ class TestAnalysis(TestCase):
         cleaned = clean_data(df)
         self.assertEqual(cleaned['transacao_id'].tolist(), [1])
         self.assertEqual(cleaned['valor'].tolist(), [100.0])
+
+    def test_filter_by_category_handles_empty_and_case_insensitive_values(self) -> None:
+        df = pd.DataFrame({
+            'transacao_id': ['PED-0001', 'PED-0002', 'PED-0003'],
+            'data': ['2025-01-01', '2025-02-01', '2025-02-15'],
+            'valor': [100.0, 200.0, 50.0],
+            'categoria': ['Eletrônicos', 'Acessórios', 'Eletrônicos'],
+            'status': ['concluido', 'concluido', 'concluido'],
+        })
+        cleaned = clean_data(df)
+
+        self.assertEqual(len(filter_by_category(cleaned, [])), 3)
+        filtered = filter_by_category(cleaned, [' eletrônicos '])
+        self.assertEqual(filtered['transacao_id'].tolist(), ['PED-0001', 'PED-0003'])
+        self.assertEqual(summarize(filtered)['volume_brl'], 150.0)
+        self.assertTrue(is_orders_dataset(cleaned))
+        category_fig, monthly_fig = create_charts(filtered)
+        self.assertEqual(category_fig.layout.title.text, 'Receita por categoria (R$)')
+        self.assertEqual(monthly_fig.layout.title.text, 'Receita mensal (R$)')
+
+    def test_by_column_aggregates_and_validates_column(self) -> None:
+        df = pd.DataFrame({
+            'canal': ['site', 'marketplace', 'site'],
+            'valor': [100.0, 250.0, 50.0],
+        })
+
+        self.assertEqual(by_column(df, 'canal').to_dict(orient='index'), {
+            'marketplace': {'volume_brl': 250.0, 'transacoes': 1},
+            'site': {'volume_brl': 150.0, 'transacoes': 2},
+        })
+        with self.assertRaises(ValueError):
+            by_column(df, 'inexistente')
